@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cocktail-asr"
+version = "0.1.0"
+description = "Multi-speaker Vietnamese speech-to-text for the cocktail party problem"
+requires-python = ">=3.10"
+dependencies = [
+    "numpy",
+    "scipy",
+    "soundfile",
+    "tqdm",
+    "pyroomacoustics>=0.7; sys_platform != 'win32'",
+    # 0.8+/0.9 libroom DLLs are blocked by Smart App Control; 0.7.7 is allowed
+    "pyroomacoustics==0.7.7; sys_platform == 'win32'",
+    "pyannote.audio>=4.0",
+    "torch-audiomentations",
+    "meeteval; sys_platform != 'win32'",
+    # pandas 3.x DLLs are blocked by Smart App Control on Windows; 2.x is allowed
+    "pandas<3; sys_platform == 'win32'",
+    "transformers",
+    "faster-whisper",
+    "speechbrain>=1.0",
+]
+
+[project.optional-dependencies]
+track = ["wandb", "rich"]
+
+[project.scripts]
+cocktail = "cocktail.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

@@ -1,0 +1,12 @@
+__pycache__/
+*.egg-info/
+.venv/
+runs/
+data/
+*.wav
+*.flac
+*.ckpt
+wandb/
+.ipynb_checkpoints/
+_selftest/
+setup.log
