@@ -21,7 +21,8 @@ on Linux with fake data. (Chat, done 2026-12-02)
   `pyroomacoustics==0.7.7`. train-seg fails locally (torchcodec/FFmpeg), accepted.
 
 ## CP2: ViMix v1 data
-- **2a.** VIVOS in `D:\cocktail-ASR\data\vivos` (must contain `train\prompts.txt` and
+- **2a.** ✅ (2026-12-02: `data\vivos` + `data\musan\noise` ready, see Log)
+  VIVOS in `D:\cocktail-ASR\data\vivos` (must contain `train\prompts.txt` and
   `train\waves\`). Source: Zenodo record 7068130, file `vivos.tar.gz` (~1.4 GB,
   CC BY-NC-SA 4.0, academic use). (CLI downloads + extracts)
   MUSAN noise is optional and deferred to before 2c: the full archive is ~11 GB
@@ -31,6 +32,19 @@ on Linux with fake data. (Chat, done 2026-12-02)
   **Pass when:** you listen to 5 random wavs and hear natural turn-taking with some
   interruptions; overlap_ratio mean printed is 0.05 to 0.20; RTTM of one file matches
   what you hear. (CLI runs, Bạn listens)
+  **Status 🔄 (CLI part done 2026-12-02, waiting for Bạn to listen):**
+  - overlap_ratio mean: train 0.129, dev 0.149, test 0.092 (all in 0.05–0.20) ✅
+  - hours: train 1.77, dev 0.34, test 0.37; speakers train 53 / dev 6 / test 6, disjoint ✅
+  - automatic label check: 99.86% of each speaker's source energy lies inside that
+    speaker's own RTTM segments (334 tracks, worst 96.8%) ✅
+  - Kaggle upload: `D:\cocktail-ASR\data\vimix-small.zip` (524 MB, top folder `vimix_small/`)
+  - 5 random wavs to listen to (`random.seed(2026)`):
+    1. `D:\cocktail-ASR\data\vimix_small\wav\test_00010.wav` (63 s, overlap 4.3%, SNR 7 dB, reverb)
+    2. `D:\cocktail-ASR\data\vimix_small\wav\train_00041.wav` (41 s, overlap 6.6%, SNR 14 dB, reverb) ← compare with `rttm\train_00041.rttm`
+    3. `D:\cocktail-ASR\data\vimix_small\wav\train_00088.wav` (70 s, overlap 2.3%, SNR 18 dB, reverb)
+    4. `D:\cocktail-ASR\data\vimix_small\wav\train_00091.wav` (36 s, overlap 6.8%, SNR 20 dB, reverb)
+    5. `D:\cocktail-ASR\data\vimix_small\wav\test_00006.wav` (37 s, overlap 1.2%, SNR 23 dB, reverb)
+  - Noise is pink noise (vimix_small was generated before MUSAN was available).
 - **2c.** Full run `--counts train:2000,dev:200,test:200 --save-sources`, then
   `export-pyannote`. **Pass when:** report shows ~35 h train, ~3.5 h dev/test;
   zipped and uploaded as Kaggle Dataset `vimix-v1`. (CLI runs, Bạn uploads)
@@ -74,3 +88,18 @@ on Linux with fake data. (Chat, done 2026-12-02)
   self-test blocked by Smart App Control on cocktail.exe, switched to `python -m`.
 - 2026-12-02: CP1 passed (CLI). Fixed SAC DLL blocks by pinning pandas<3 and
   pyroomacoustics==0.7.7 on Windows; self-test all OK, eval.md DER = 0.0, train-seg `!!`.
+- 2026-12-02: CP2a VIVOS done (CLI): Zenodo 7068130 `vivos.tar.gz`, md5 OK, extracted to
+  `data\vivos` (12,420 wavs, 65 speakers). Manifest `data\manifests\vivos.jsonl`:
+  12,418 utts (2 dropped by duration filter), 15.67 h.
+- 2026-12-02: CP2b CLI part done: simulate (8 workers, 50 s) + export-pyannote +
+  `data\vimix-small.zip`. No errors (the PowerShell "NativeCommandError" line is only
+  tqdm writing to stderr). Caveat: dev/test have only 6 speakers each (10% of 65);
+  fine for a smoke set, consider `--speaker-split` for 2c.
+- 2026-12-02: MUSAN noise done (CLI): openslr 17 `musan.tar.gz` (11,086,114,085 bytes),
+  03:45–11:36. One network drop (curl exit 56 at ~10.54 GB); the retry loop resumed
+  with `curl -C -` from that byte, no restart. md5 `0c472d4fc0c5141eca47ad1ffeb2a7df`
+  (same as the value used by standard MUSAN recipes; openslr page shows none).
+  Extracted only `musan/noise` -> `data\musan\noise` (930 wavs: free-sound 843 +
+  sound-bible 87, all 16 kHz mono, 6.23 h, 687 MB); archive deleted.
+  CP2a complete. Next: Bạn listens for 2b; 2c not started (use `--noise-dir
+  D:\cocktail-ASR\data\musan\noise`).
