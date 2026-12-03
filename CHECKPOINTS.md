@@ -32,7 +32,8 @@ on Linux with fake data. (Chat, done 2026-12-02)
   **Pass when:** you listen to 5 random wavs and hear natural turn-taking with some
   interruptions; overlap_ratio mean printed is 0.05 to 0.20; RTTM of one file matches
   what you hear. (CLI runs, Bạn listens)
-  **Status 🔄 (CLI part done 2026-12-02, waiting for Bạn to listen):**
+  **Status ✅ passed 2026-12-02** (Bạn listened: turn-taking natural, labels match,
+  overlap at 0:33-0:36 of train_00041 audible; faint hiss = pink noise; voices a bit quiet).
   - overlap_ratio mean: train 0.129, dev 0.149, test 0.092 (all in 0.05–0.20) ✅
   - hours: train 1.77, dev 0.34, test 0.37; speakers train 53 / dev 6 / test 6, disjoint ✅
   - automatic label check: 99.86% of each speaker's source energy lies inside that
@@ -45,7 +46,9 @@ on Linux with fake data. (Chat, done 2026-12-02)
     4. `D:\cocktail-ASR\data\vimix_small\wav\train_00091.wav` (36 s, overlap 6.8%, SNR 20 dB, reverb)
     5. `D:\cocktail-ASR\data\vimix_small\wav\test_00006.wav` (37 s, overlap 1.2%, SNR 23 dB, reverb)
   - Noise is pink noise (vimix_small was generated before MUSAN was available).
-- **2c.** Full run `--counts train:2000,dev:200,test:200 --save-sources`, then
+- **2c.** Full run with the 2b feedback applied:
+  `--counts train:2000,dev:200,test:200 --save-sources --noise-dir D:\cocktail-ASR\data\musan\noise`
+  `--level-db -20 --speaker-split 0.7,0.15,0.15` (≈10 speakers in dev/test instead of 6), then
   `export-pyannote`. **Pass when:** report shows ~35 h train, ~3.5 h dev/test;
   zipped and uploaded as Kaggle Dataset `vimix-v1`. (CLI runs, Bạn uploads)
 
@@ -103,3 +106,5 @@ on Linux with fake data. (Chat, done 2026-12-02)
   sound-bible 87, all 16 kHz mono, 6.23 h, 687 MB); archive deleted.
   CP2a complete. Next: Bạn listens for 2b; 2c not started (use `--noise-dir
   D:\cocktail-ASR\data\musan\noise`).
+- 2026-12-02: CP2b passed (listening OK). MUSAN noise extracted (930 wavs). Added
+  `simulate --level-db`; CP2c settings updated (MUSAN, -20 dBFS, speaker split 0.7/0.15/0.15).

@@ -56,6 +56,7 @@ def cmd_simulate(a):
         overlap=a.overlap,
         pause=a.pause,
         max_concurrent=a.max_concurrent,
+        level_db=a.level_db,
         rir_prob=a.rir_prob,
         rt60=a.rt60,
         noise_prob=a.noise_prob,
@@ -173,6 +174,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--overlap", type=_range, default="0.3:3.0", help="overlap length range (s)")
     s.add_argument("--pause", type=_range, default="0.1:1.5", help="pause between turns (s)")
     s.add_argument("--max-concurrent", type=int, default=2)
+    s.add_argument("--level-db", type=float, default=-25.0, help="mean speech level in dBFS (+/-5 dB per speaker)")
     s.add_argument("--rir-prob", type=float, default=0.7)
     s.add_argument("--rt60", type=_range, default="0.2:0.7")
     s.add_argument("--noise-dir", nargs="*", default=[], help="folders of noise wav/flac (e.g. MUSAN noise)")
