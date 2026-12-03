@@ -64,14 +64,16 @@ def _active(ann, region: Segment, k: int = 2) -> list[str]:
 
 
 def process_file(audio_path, uri, diarizer, separator, asr, mode="overlap", out=Path("runs/run"),
-                 context=1.0, fade=0.02, num_speakers=None, save_sep=False) -> dict:
+                 context=1.0, fade=0.02, num_speakers=None, save_sep=False, min_turn=0.3) -> dict:
     t0 = time.time()
     audio = load_audio(audio_path)
     ann = diarizer(str(audio_path), uri, num_speakers=num_speakers)
     t_diar = time.time() - t0
     write_rttm(ann, out / "rttm" / f"{uri}.rttm")
 
-    turns = speaker_turns(ann)
+    # Whisper hallucinates whole sentences on near-empty clips, so very short turns
+    # stay in the diarization output but are not sent to ASR
+    turns = [t for t in speaker_turns(ann) if t[2] - t[1] >= min_turn]
     patches: dict[str, list[tuple[int, np.ndarray]]] = {s: [] for s in ann.labels()}
     sep_log = []
 
@@ -126,6 +128,14 @@ def process_file(audio_path, uri, diarizer, separator, asr, mode="overlap", out=
             fh.write(f"{i}\n{_fmt(s['start_time'], True)} --> {_fmt(s['end_time'], True)}\n[{s['speaker']}] {s['words']}\n\n")
     if save_sep and sep_log:
         (out / "sep" / uri / "sep.json").write_text(json.dumps(sep_log, indent=1), encoding="utf-8")
+
+    try:
+        import torch
+
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+    except ImportError:
+        pass
 
     dur = len(audio) / SR
     total = time.time() - t0

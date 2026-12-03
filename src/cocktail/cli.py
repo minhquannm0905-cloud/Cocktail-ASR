@@ -129,9 +129,19 @@ def cmd_run(a):
         diarizer = PyannoteDiarizer(a.pipeline, a.segmentation, a.device, a.hf_token)
 
     separator = None if a.separation == "none" else build_separator(a.separator, a.sep_model, a.device)
-    asr = build_asr(a.asr, a.asr_model, a.device, a.batch_size, a.language)
+    asr_device = a.asr_device
+    if asr_device is None and a.device is None:
+        try:
+            import torch
+
+            if torch.cuda.device_count() > 1:  # e.g. Kaggle T4 x2: keep ASR off the diarization GPU
+                asr_device = "cuda:1"
+        except ImportError:
+            pass
+    asr = build_asr(a.asr, a.asr_model, asr_device or a.device, a.batch_size, a.language)
     settings = {k: v for k, v in vars(a).items() if k not in {"func", "hf_token", "audio"}}
-    summary = run(inputs, a.out, diarizer, separator, asr, a.separation, settings, context=a.context, save_sep=a.save_sep)
+    summary = run(inputs, a.out, diarizer, separator, asr, a.separation, settings, context=a.context,
+                  save_sep=a.save_sep, min_turn=a.min_turn)
     print(json.dumps({k: summary[k] for k in ("files", "audio_hours", "rtf")}, indent=2))
     print(f"Outputs in {a.out}/ (txt/, srt/, rttm/, seglst/)")
 
@@ -233,8 +243,10 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--asr", choices=["transformers", "faster-whisper", "dummy"], default="transformers")
     s.add_argument("--asr-model", default=None, help="default vinai/PhoWhisper-large / large-v3")
     s.add_argument("--language", default="vi")
-    s.add_argument("--batch-size", type=int, default=8)
-    s.add_argument("--device", default=None, help="cuda / cpu (auto)")
+    s.add_argument("--batch-size", type=int, default=4, help="ASR batch size")
+    s.add_argument("--min-turn", type=float, default=0.3, help="turns shorter than this (s) are not transcribed")
+    s.add_argument("--device", default=None, help="cuda / cuda:0 / cpu (auto)")
+    s.add_argument("--asr-device", default=None, help="device for ASR only (auto: cuda:1 when 2 GPUs)")
     s.add_argument("--hf-token", default=None, help="or set HF_TOKEN")
     s.set_defaults(func=cmd_run)
 

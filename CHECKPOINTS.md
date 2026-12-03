@@ -51,6 +51,26 @@ on Linux with fake data. (Chat, done 2026-12-02)
   `--level-db -20 --speaker-split 0.7,0.15,0.15` (≈10 speakers in dev/test instead of 6), then
   `export-pyannote`. **Pass when:** report shows ~35 h train, ~3.5 h dev/test;
   zipped and uploaded as Kaggle Dataset `vimix-v1`. (CLI runs, Bạn uploads)
+  **Status 🔄 (CLI part done 2026-12-03, waiting for Kaggle upload):**
+  `D:\cocktail-ASR\data\vimix_v1` (simulate 2 min 25 s with 10 workers, seed 1234)
+
+  | split | files | hours | speakers | 2 / 3-spk files | overlap mean (p10–p90) | reverb | SNR mean |
+  |---|---|---|---|---|---|---|---|
+  | train | 2000 | 34.95 | 45 | 998 / 1002 | 0.120 (0.023–0.230) | 71% | 15.1 dB |
+  | dev | 200 | 3.59 | 10 | 90 / 110 | 0.106 (0.014–0.223) | 64% | 14.4 dB |
+  | test | 200 | 3.60 | 10 | 105 / 95 | 0.112 (0.018–0.227) | 62% | 16.0 dB |
+
+  - speakers disjoint across splits ✅; noise = MUSAN noise (930 files), SNR 5–25 dB.
+  - label check on test: 99.89% of source energy inside own RTTM (494 tracks, worst 89.6%);
+    measured speech level inside RTTM −23.1 dBFS (target `--level-db -20`; the gap is
+    pauses inside segments and reverb).
+  - disk: wav 4.6 GB, sources 12 GB. Kaggle zip `D:\cocktail-ASR\data\vimix-v1.zip`
+    keeps `sources/` only for `test_*` (enough for SI-SDR eval): 4.54 GB, 7,710 files
+    (2,400 wav, 200 test source folders, pyannote/ 10 files), zip integrity OK.
+  - 3 random wavs to listen to (`random.seed(20261203)`):
+    1. `D:\cocktail-ASR\data\vimix_v1\wav\train_00114.wav` (45 s, 2 spk, overlap 31.2%, SNR 19.7 dB, dry)
+    2. `D:\cocktail-ASR\data\vimix_v1\wav\dev_00183.wav` (38 s, 2 spk, overlap 16.0%, SNR 10.1 dB, reverb)
+    3. `D:\cocktail-ASR\data\vimix_v1\wav\train_00316.wav` (78 s, 3 spk, overlap 10.0%, SNR 6.2 dB, reverb)
 
 ## CP3: Real models work on Kaggle (parallel with CP2c)
 - **Pre-req:** HF token with accepted conditions for `pyannote/segmentation-3.0` and
@@ -108,3 +128,8 @@ on Linux with fake data. (Chat, done 2026-12-02)
   D:\cocktail-ASR\data\musan\noise`).
 - 2026-12-02: CP2b passed (listening OK). MUSAN noise extracted (930 wavs). Added
   `simulate --level-db`; CP2c settings updated (MUSAN, -20 dBFS, speaker split 0.7/0.15/0.15).
+- 2026-12-03: CP2c CLI part done: simulate vimix_v1 (2400 files, 42.1 h, MUSAN noise,
+  `--level-db -20 --speaker-split 0.7,0.15,0.15`), export-pyannote, `data\vimix-v1.zip`
+  (4.54 GB, train/dev sources left out). No errors. Note: `*>` redirect in Windows
+  PowerShell writes the simulate log as mixed UTF-16, so stats were recomputed from
+  `meta/*.jsonl`. Waiting for Bạn to listen to 3 wavs and upload `vimix-v1` to Kaggle.

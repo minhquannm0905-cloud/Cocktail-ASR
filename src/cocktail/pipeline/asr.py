@@ -16,15 +16,17 @@ from cocktail import SAMPLE_RATE as SR
 
 
 class TransformersASR:
-    def __init__(self, model: str = "vinai/PhoWhisper-large", device: str | None = None, batch_size: int = 8, language: str = "vi"):
+    def __init__(self, model: str = "vinai/PhoWhisper-large", device: str | None = None, batch_size: int = 4, language: str = "vi"):
         import torch
         from transformers import pipeline
 
-        cuda = torch.cuda.is_available() if device is None else device.startswith("cuda")
+        if device is None:
+            device = "cuda:0" if torch.cuda.is_available() else "cpu"
+        cuda = device.startswith("cuda")
         self.pipe = pipeline(
             "automatic-speech-recognition",
             model=model,
-            device=0 if cuda else -1,
+            device=device,
             torch_dtype=torch.float16 if cuda else torch.float32,
         )
         self.batch_size = batch_size
@@ -43,8 +45,12 @@ class FasterWhisperASR:
         import torch
         from faster_whisper import WhisperModel
 
-        cuda = torch.cuda.is_available() if device is None else device.startswith("cuda")
-        self.model = WhisperModel(model, device="cuda" if cuda else "cpu", compute_type="float16" if cuda else "int8")
+        if device is None:
+            device = "cuda:0" if torch.cuda.is_available() else "cpu"
+        cuda = device.startswith("cuda")
+        index = int(device.split(":")[1]) if cuda and ":" in device else 0
+        self.model = WhisperModel(model, device="cuda" if cuda else "cpu", device_index=index,
+                                  compute_type="float16" if cuda else "int8")
         self.language, self.beam_size = language, beam_size
 
     def __call__(self, chunks: list[np.ndarray]) -> list[str]:
@@ -63,7 +69,7 @@ class DummyASR:
         return [f"đoạn {len(c) / SR:.1f} giây" for c in chunks]
 
 
-def build_asr(name: str, model: str | None = None, device: str | None = None, batch_size: int = 8, language: str = "vi"):
+def build_asr(name: str, model: str | None = None, device: str | None = None, batch_size: int = 4, language: str = "vi"):
     if name == "transformers":
         return TransformersASR(model or "vinai/PhoWhisper-large", device, batch_size, language)
     if name == "faster-whisper":
