@@ -80,7 +80,7 @@ on Linux with fake data. (Chat, done 2026-12-02)
   finishes rows A, B, O and prints the comparison table; `txt/` transcripts are
   readable Vietnamese. Any code fix goes back to the repo.
 
-## CP4: Baseline numbers
+## CP4: Baseline numbers ✅ (2026-12-04, 100 test files)
 - **Pass when:** rows A, B, O on the full test split; `ablation.md` saved. This is the
   table to show when asking the lab for GPU time.
 
@@ -154,3 +154,16 @@ on Linux with fake data. (Chat, done 2026-12-02)
   voices merged into one speaker in test_00001). Separation gives a small gain (-1.5
   cpWER). Next: CP4 on vimix-v1 (100 test files) + an `--oracle-num-speakers` row.
   Minor fixes: SepFormer device "cuda:0", transformers `dtype` instead of `torch_dtype`.
+- 2026-12-04: CP4 done (Kaggle test_ASR Version 3, commit c4b430b, vimix-v1 test, LIMIT=100 =
+  1.8 h audio, 11,820 s on T4 x2). Overall (per-bucket tables only for N and O in the log):
+  | run | DER | DER@ov | cpWER | ORC-WER | SI-SDRi | RTF |
+  | A pretrained, no sep | 17.58 | 20.06 | 34.86 | 16.21 | - | 0.43 |
+  | B pretrained, overlap sep | 17.58 | 20.06 | 34.69 | 16.26 | -2.95 | 0.45 |
+  | N pretrained + true #spk, overlap sep | 14.86 | 19.54 | 28.90 | 17.09 | -2.51 | 0.45 |
+  | O oracle diar, overlap sep | 0.00 | 0.00 | 13.80 | 13.76 | -1.79 | 0.42 |
+  Reading: (1) speaker attribution dominates: cpWER 34.9 vs ORC-WER 16.2; giving the true
+  speaker count alone cuts cpWER by 6 points. (2) DER is worse inside overlap (20%) than
+  overall (17.6%) -> target for fine-tuning. (3) SepFormer (WHAMR, English) does not help yet:
+  SI-SDRi < 0 even with oracle labels and cpWER B ~ A. Needs row P (oracle, no sep) to measure.
+  Next: CP5 notebook `notebooks/cp5_finetune.ipynb` = train-seg on vimix-v1 + rows C D F P.
+  Ablation script: rows selectable with RUNS, new rows F (ft + true #spk) and P (oracle, no sep).
