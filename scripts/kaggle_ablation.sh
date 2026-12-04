@@ -8,6 +8,7 @@
 #   C  fine-tuned segmentation, no separation
 #   D  fine-tuned segmentation, separation on overlaps only  (proposed)
 #   E  fine-tuned segmentation, separation everywhere        (shows why gating matters)
+#   N  like B, but the true number of speakers is given        (isolates speaker-count errors)
 #   O  oracle diarization, separation on overlaps            (upper bound for sep + ASR)
 # Set LIMIT=50 to try on a subset first.
 set -euo pipefail
@@ -17,13 +18,14 @@ SEG=${2:-}
 OUT=${OUT:-/kaggle/working/runs/ablation}
 LIMIT=${LIMIT:-}
 ASR=${ASR:-transformers}
+ASR_BATCH=${ASR_BATCH:-4}   # set 2 on a single 16 GB GPU (P100) to avoid out-of-memory
 
 if [[ -z "${HF_TOKEN:-}" ]]; then
   HF_TOKEN=$(python -c "from kaggle_secrets import UserSecretsClient as U; print(U().get_secret('HF_TOKEN'))" 2>/dev/null || true)
   export HF_TOKEN
 fi
 
-common=(--data "$DATA" --split test --asr "$ASR" --save-sep)
+common=(--data "$DATA" --split test --asr "$ASR" --batch-size "$ASR_BATCH" --save-sep)
 [[ -n "$LIMIT" ]] && common+=(--limit "$LIMIT")
 
 run() {  # name, extra args...
@@ -35,6 +37,7 @@ run() {  # name, extra args...
 
 run A_pretrained_nosep --separation none
 run B_pretrained_ovsep --separation overlap
+run N_pretrained_ovsep_knownspk --separation overlap --oracle-num-speakers   # how much is lost to wrong speaker count
 if [[ -n "$SEG" ]]; then
   run C_finetuned_nosep --segmentation "$SEG" --separation none
   run D_finetuned_ovsep --segmentation "$SEG" --separation overlap

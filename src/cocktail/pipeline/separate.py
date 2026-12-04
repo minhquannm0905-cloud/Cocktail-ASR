@@ -30,7 +30,7 @@ class SepformerSeparator:
         import torch
         from speechbrain.inference.separation import SepformerSeparation
 
-        device = device or ("cuda" if torch.cuda.is_available() else "cpu")
+        device = device or ("cuda:0" if torch.cuda.is_available() else "cpu")  # speechbrain wants "cuda:N"
         self.torch = torch
         self.model = SepformerSeparation.from_hparams(
             source=source, savedir=savedir or f"pretrained_models/{source.split('/')[-1]}", run_opts={"device": device}

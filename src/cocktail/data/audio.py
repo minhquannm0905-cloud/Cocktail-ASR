@@ -12,9 +12,30 @@ from scipy.signal import resample_poly
 from cocktail import SAMPLE_RATE
 
 
+def _ffmpeg_decode(path: str | Path, sr: int) -> np.ndarray:
+    """Decode formats soundfile cannot read (m4a/aac/mp4 from phones) with the ffmpeg CLI."""
+    import shutil
+    import subprocess
+
+    if not shutil.which("ffmpeg"):
+        raise RuntimeError(
+            f"Cannot read {path}: soundfile does not support this format and ffmpeg is not installed. "
+            "Convert it to .wav first (e.g. on Kaggle, which has ffmpeg)."
+        )
+    out = subprocess.run(
+        ["ffmpeg", "-nostdin", "-v", "error", "-i", str(path), "-ac", "1", "-ar", str(sr), "-f", "f32le", "-"],
+        check=True,
+        capture_output=True,
+    ).stdout
+    return np.frombuffer(out, dtype=np.float32).copy()
+
+
 def load_audio(path: str | Path, sr: int = SAMPLE_RATE) -> np.ndarray:
-    """Read a file as mono float32 at `sr` Hz."""
-    x, file_sr = sf.read(str(path), dtype="float32", always_2d=True)
+    """Read a file as mono float32 at `sr` Hz (wav/flac/ogg natively, other formats via ffmpeg)."""
+    try:
+        x, file_sr = sf.read(str(path), dtype="float32", always_2d=True)
+    except (getattr(sf, "LibsndfileError", RuntimeError), RuntimeError, TypeError):
+        return _ffmpeg_decode(path, sr)
     x = x.mean(axis=1)
     if file_sr != sr:
         g = gcd(file_sr, sr)

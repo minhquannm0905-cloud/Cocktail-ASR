@@ -27,7 +27,7 @@ class TransformersASR:
             "automatic-speech-recognition",
             model=model,
             device=device,
-            torch_dtype=torch.float16 if cuda else torch.float32,
+            dtype=torch.float16 if cuda else torch.float32,  # `torch_dtype` is deprecated in recent transformers
         )
         self.batch_size = batch_size
         self.generate_kwargs = {"task": "transcribe", "language": language} if language else {"task": "transcribe"}

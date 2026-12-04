@@ -72,7 +72,7 @@ on Linux with fake data. (Chat, done 2026-12-02)
     2. `D:\cocktail-ASR\data\vimix_v1\wav\dev_00183.wav` (38 s, 2 spk, overlap 16.0%, SNR 10.1 dB, reverb)
     3. `D:\cocktail-ASR\data\vimix_v1\wav\train_00316.wav` (78 s, 3 spk, overlap 10.0%, SNR 6.2 dB, reverb)
 
-## CP3: Real models work on Kaggle (parallel with CP2c)
+## CP3: Real models work on Kaggle ✅ (passed 2026-12-04, Version 2, 716 s on T4 x2)
 - **Pre-req:** HF token with accepted conditions for `pyannote/segmentation-3.0` and
   `pyannote/speaker-diarization-community-1`, stored as Kaggle Secret `HF_TOKEN`;
   repo pushed to GitHub.
@@ -90,10 +90,16 @@ on Linux with fake data. (Chat, done 2026-12-02)
   **Success criterion for the contribution:** D beats A on cpWER, and C beats A on
   DER@overlap.
 
-## CP6: Real test set
-- 30 to 60 min of real Vietnamese multi-speaker recordings (group meetings),
-  hand-labelled RTTM + transcripts in ViMix layout. **Pass when:** A and D evaluated
-  on it; the sim-vs-real gap is reported.
+## CP6: Real test set 🔄 (started 2026-12-04, parallel with CP3-CP5)
+- Record 15-20 min: 4 sessions x 4-5 min, 2-3 people, phone in the middle of the table,
+  consent asked; 2 quiet rooms, 1 noisy, 1 with 3 people; encourage interruptions.
+- Pre-label on Kaggle: `notebooks/cp6_prelabel.ipynb` (input = Dataset of recordings,
+  any format) -> Output `cp6_prelabel.zip` with `<name>.wav` (16 kHz) + `<name>.srt`.
+- Correct the .srt in Subtitle Edit: times, words, speaker tag `[name] text`.
+  Speaker names only need to be consistent within one file. Overlap = 2 subtitles
+  whose times overlap.
+- `cocktail import-real --audio-dir <wav+srt folder> --out D:\cocktail-ASR\data\real_test`
+- **Pass when:** A and D evaluated on `real_test`; sim-vs-real gap reported.
 
 ## CP7: Demo
 - Gradio app: upload audio, show speaker timeline and transcript, export .txt/.srt.
@@ -133,3 +139,18 @@ on Linux with fake data. (Chat, done 2026-12-02)
   (4.54 GB, train/dev sources left out). No errors. Note: `*>` redirect in Windows
   PowerShell writes the simulate log as mixed UTF-16, so stats were recomputed from
   `meta/*.jsonl`. Waiting for Bạn to listen to 3 wavs and upload `vimix-v1` to Kaggle.
+- 2026-12-04: deadline = 5 days. Plan: D1 CP3 + upload vimix-v1 + record; D2 CP4 (100 test
+  files) + start CP5 + CP6 labels; D3 CP5 C/D + eval real; D4 demo + report; D5 report.
+  Added `import-real`, ffmpeg fallback in load_audio, pyannote gets in-memory waveform,
+  `notebooks/cp6_prelabel.ipynb`.
+- 2026-12-04: CP3 passed (Kaggle test_ASR Version 2, commit ddc0ba8, vimix-small, LIMIT=5;
+  version 1 failed with CUDA OOM, fixed by ASR on 2nd GPU + batch 4). Queue wait ~6 h for T4 x2.
+  | run | DER | DER@ov | cpWER | ORC-WER | SI-SDRi | RTF |
+  | A pretrained, no sep | 25.12 | 10.63 | 54.06 | 19.20 | - | 0.45 |
+  | B pretrained, overlap sep | 25.12 | 10.63 | 52.53 | 17.86 | -8.22 | 0.50 |
+  | O oracle diar, overlap sep | 0.00 | 0.00 | 10.12 | 10.12 | 4.93 | 0.55 |
+  Reading: words are mostly right (ORC-WER 18-19%) but speaker attribution is the
+  bottleneck (cpWER 54% vs ORC-WER 19%; DER 25% mostly outside overlap, e.g. two
+  voices merged into one speaker in test_00001). Separation gives a small gain (-1.5
+  cpWER). Next: CP4 on vimix-v1 (100 test files) + an `--oracle-num-speakers` row.
+  Minor fixes: SepFormer device "cuda:0", transformers `dtype` instead of `torch_dtype`.

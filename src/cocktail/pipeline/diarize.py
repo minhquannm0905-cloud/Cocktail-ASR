@@ -53,7 +53,14 @@ class PyannoteDiarizer:
         self.pipeline.to(torch.device(device))
 
     def __call__(self, audio_path: str, uri: str, num_speakers: int | None = None, **_) -> Annotation:
-        out = self.pipeline({"uri": uri, "audio": audio_path}, num_speakers=num_speakers)
+        import torch
+
+        from cocktail.data.audio import load_audio
+
+        # decode ourselves (soundfile, ffmpeg for m4a/mp3) and pass the waveform in memory,
+        # so pyannote does not depend on torchcodec/FFmpeg being usable on this machine
+        wav = torch.from_numpy(load_audio(audio_path)).unsqueeze(0)
+        out = self.pipeline({"uri": uri, "waveform": wav, "sample_rate": 16000}, num_speakers=num_speakers)
         ann = getattr(out, "speaker_diarization", out)  # pyannote 4 returns DiarizeOutput
         ann.uri = uri
         return ann

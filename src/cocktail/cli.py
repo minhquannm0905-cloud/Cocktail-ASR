@@ -75,6 +75,17 @@ def cmd_export(a):
     print(f"Wrote {yml}\nProtocol: {a.name}.SpeakerDiarization.{a.subset}")
 
 
+def cmd_import_real(a):
+    from cocktail.data.export_pyannote import export_pyannote
+    from cocktail.data.import_real import import_real
+
+    report = import_real(a.audio_dir, a.out, a.srt_dir, a.prefix)
+    print(json.dumps(report, ensure_ascii=False, indent=2))
+    if report["files"]:
+        export_pyannote(a.out, name="RealTest")
+        print(f"Test set ready: {a.out}  (cocktail run --data {a.out} --split test)")
+
+
 def cmd_train_seg(a):
     from cocktail.train.segmentation import train_segmentation
 
@@ -201,6 +212,13 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--name", default="ViMix")
     s.add_argument("--subset", default="default")
     s.set_defaults(func=cmd_export)
+
+    s = sub.add_parser("import-real", help="real recordings + corrected .srt -> ViMix-style test set")
+    s.add_argument("--audio-dir", required=True, help="folder with recordings (wav/m4a/mp3...)")
+    s.add_argument("--srt-dir", default=None, help="folder with corrected <same-name>.srt (default: audio-dir)")
+    s.add_argument("--out", required=True)
+    s.add_argument("--prefix", default="real")
+    s.set_defaults(func=cmd_import_real)
 
     s = sub.add_parser("train-seg", help="fine-tune pyannote segmentation (VAD/OSD)")
     s.add_argument("--database", required=True, help="path to database.yml")
