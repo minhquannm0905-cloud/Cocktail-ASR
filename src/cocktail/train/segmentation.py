@@ -23,6 +23,52 @@ from lightning.pytorch.callbacks import EarlyStopping, LearningRateMonitor, Mode
 from lightning.pytorch.loggers import CSVLogger
 
 
+def _safe_database(database: str, out: Path) -> str:
+    """Copy a `cocktail export-pyannote` protocol into `out` with UEMs cut to the real audio length.
+
+    UEM durations written from rounded metadata can exceed the wav by a millisecond, and
+    pyannote then samples a training chunk past the end of the file ("requested chunk with
+    end time ... greater than ... file duration"). The input folder may be read-only
+    (Kaggle), so the fixed protocol is written next to the run instead.
+    """
+    import re
+
+    import soundfile as sf
+
+    src = Path(database).resolve()
+    root = src.parent
+    text = src.read_text(encoding="utf-8")
+    m = re.search(r"^  (\S+): (.+\{uri\}.*)$", text, re.M)
+    if not m:  # not our layout: use as is
+        return database
+    wav_pattern = m.group(2).strip()
+    wav_abs = str((root / wav_pattern).resolve()) if not Path(wav_pattern).is_absolute() else wav_pattern
+    wav_abs = wav_abs.replace("%7Buri%7D", "{uri}")
+
+    dst = out / "protocol"
+    for sub in ("lists", "rttm", "uem"):
+        (dst / sub).mkdir(parents=True, exist_ok=True)
+    fixed = 0
+    for uem in sorted((root / "uem").glob("*.uem")):
+        lines = []
+        for line in uem.read_text().splitlines():
+            f = line.split()
+            if len(f) < 4:
+                continue
+            info = sf.info(wav_abs.replace("{uri}", f[0]))
+            real = int(info.frames / info.samplerate * 1000) / 1000 - 0.001  # floor, 1 ms margin
+            end = min(float(f[3]), real)
+            fixed += end < float(f[3])
+            lines.append(f"{f[0]} {f[1]} {float(f[2]):.3f} {end:.3f}")
+        (dst / "uem" / uem.name).write_text("\n".join(lines) + "\n")
+    for sub in ("lists", "rttm"):
+        for f in (root / sub).iterdir():
+            (dst / sub / f.name).write_bytes(f.read_bytes())
+    (dst / "database.yml").write_text(text.replace(m.group(2), wav_abs), encoding="utf-8")
+    print(f"protocol copied to {dst} ({fixed} UEM end(s) cut to the real audio length)")
+    return str(dst / "database.yml")
+
+
 def _load_model(init: str, token: str | None):
     from pyannote.audio import Model
     from pyannote.audio.models.segmentation import PyanNet
@@ -70,6 +116,7 @@ def train_segmentation(
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
 
+    database = _safe_database(database, out)
     registry.load_database(database)
     proto = registry.get_protocol(protocol, preprocessors={"audio": FileFinder()})
 

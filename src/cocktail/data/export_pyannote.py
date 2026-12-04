@@ -16,6 +16,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import soundfile as sf
+
 PYANNOTE_SPLIT = {"train": "train", "dev": "development", "test": "test"}
 
 
@@ -36,7 +38,9 @@ def export_pyannote(data_dir: str | Path, name: str = "ViMix", subset: str = "de
         (out / "lists" / f"{pa_split}.lst").write_text("\n".join(uris) + "\n")
         with open(out / "uem" / f"{pa_split}.uem", "w") as fh:
             for m in metas:
-                fh.write(f"{m['uri']} 1 0.000 {m['duration']:.3f}\n")
+                info = sf.info(str(data / "wav" / f"{m['uri']}.wav"))
+                real = int(info.frames / info.samplerate * 1000) / 1000 - 0.001  # never past the end
+                fh.write(f"{m['uri']} 1 0.000 {min(m['duration'], real):.3f}\n")
         with open(out / "rttm" / f"{pa_split}.rttm", "w", encoding="utf-8") as fh:
             for uri in uris:
                 fh.write((data / "rttm" / f"{uri}.rttm").read_text(encoding="utf-8"))

@@ -167,3 +167,7 @@ on Linux with fake data. (Chat, done 2026-12-02)
   SI-SDRi < 0 even with oracle labels and cpWER B ~ A. Needs row P (oracle, no sep) to measure.
   Next: CP5 notebook `notebooks/cp5_finetune.ipynb` = train-seg on vimix-v1 + rows C D F P.
   Ablation script: rows selectable with RUNS, new rows F (ft + true #spk) and P (oracle, no sep).
+- 2026-12-04: CP5 Version 1 failed after 14 min: pyannote sampled a chunk 1 ms past the end
+  of train_00696 because UEM durations came from rounded metadata (73.35 s vs 73.345 s).
+  Fix: train-seg copies the protocol into <out>/protocol with UEMs cut to the real wav
+  length (no dataset re-upload needed); export-pyannote now writes real lengths too.
