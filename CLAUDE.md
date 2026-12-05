@@ -65,6 +65,7 @@ src/cocktail/pipeline/separate.py      SepFormer + solo-context stream assignmen
 src/cocktail/pipeline/asr.py           PhoWhisper (transformers) / faster-whisper / dummy
 src/cocktail/pipeline/run.py           end-to-end run, writes txt/srt/rttm/seglst
 src/cocktail/eval/evaluate.py          DER, DER@overlap, cpWER, ORC-WER, SI-SDRi by overlap bucket
+src/cocktail/app.py                    Gradio demo (`cocktail demo`, --fake for laptop UI tests)
 tests/make_dummy_corpus.py             fake tone "speech" for smoke tests
 tests/oracle_separation_check.py       checks stream assignment with true sources
 ```

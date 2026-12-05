@@ -98,7 +98,8 @@ $checks = @(
     @("simulate (ViMix)",     $VPy, @("-m", "cocktail.cli", "simulate", "--manifest", "$T\manifest.jsonl", "--out", "$T\data", "--counts", "train:16,dev:4,test:4", "--duration", "20:40", "--workers", "2", "--save-sources")),
     @("export-pyannote",      $VPy, @("-m", "cocktail.cli", "export-pyannote", "--data", "$T\data")),
     @("run (pipeline)",       $VPy, @("-m", "cocktail.cli", "run", "--data", "$T\data", "--split", "test", "--diarizer", "oracle", "--separator", "identity", "--asr", "dummy", "--save-sep", "--out", "$T\run")),
-    @("eval",                 $VPy, @("-m", "cocktail.cli", "eval", "--data", "$T\data", "--split", "test", "--hyp", "$T\run"))
+    @("eval",                 $VPy, @("-m", "cocktail.cli", "eval", "--data", "$T\data", "--split", "test", "--hyp", "$T\run")),
+    @("demo (giao dien, --fake)", $VPy, @("-m", "cocktail.cli", "demo", "--fake", "--selftest", "--work-dir", "$T\demo"))
 )
 foreach ($c in $checks) {
     if ((Run $c[1] $c[2]) -ne 0) { Fail "Buoc '$($c[0])' bi loi" }

@@ -15,8 +15,7 @@ audio ─► diarization (VAD + OSD + ai nói lúc nào) ─► vùng nói chồ
 | `cocktail run` | Chạy toàn bộ pipeline, xuất transcript `.txt`, `.srt`, RTTM, SegLST | Kaggle GPU |
 | `cocktail eval` | DER, DER@overlap, cpWER, ORC-WER, SI-SDRi, chia theo mức overlap | CPU |
 | `cocktail compare` | Gộp nhiều lần chạy thành bảng ablation | Bất kỳ |
-
-Phần còn lại là demo Gradio.
+| `cocktail demo` | Giao diện web Gradio: tải lên / ghi âm → transcript có màu theo người nói + dòng thời gian | Kaggle GPU (`--fake`: CPU) |
 
 ---
 
@@ -173,6 +172,23 @@ Chạy cả bộ ablation một lần trên Kaggle:
 ```
 
 Script chạy 6 cấu hình (A: baseline, B: +tách vùng overlap, C: +fine-tune segmentation, D: cả hai, E: tách mọi nơi, O: oracle diarization) rồi in bảng so sánh. Cấu hình nào đã có `eval.json` thì được bỏ qua, nên nếu phiên Kaggle bị ngắt giữa chừng, chạy lại là tiếp tục.
+
+### Bước 7: demo web (Gradio)
+
+```bash
+# Thử giao diện trên laptop: mô hình giả, không tải gì, chạy CPU
+cocktail demo --fake                      # Windows: .\cocktail.cmd demo --fake  → mở http://127.0.0.1:7860
+
+# Bản thật (Kaggle, GPU): link công khai *.gradio.live
+cocktail demo --segmentation runs/seg/checkpoints/best-epoch=18.ckpt [--asr-model runs/asr_lora/merged] --share
+```
+
+Giao diện: tải file (wav/mp3/m4a) hoặc ghi âm; chọn số người nói (tự động hoặc 1–6), bật/tắt tách giọng ở vùng
+nói chồng, chọn segmentation pretrained hay fine-tune. Kết quả: transcript `[mm:ss - mm:ss] Người 1: ...` tô màu
+theo người nói, dòng thời gian (vùng đỏ = nói chồng), tải về `.txt` / `.srt`, nghe thử giọng đã tách ở 3 vùng
+chồng đầu tiên. Tab **So sánh** chạy cùng một file qua cả hai mô hình phân đoạn, đặt hai transcript cạnh nhau.
+Mô hình được nạp một lần lúc khởi động; mỗi yêu cầu ghi kết quả vào một thư mục tạm riêng.
+Trên Kaggle dùng `notebooks/cp7_demo.ipynb`.
 
 ## 3. Chạy trên Kaggle
 

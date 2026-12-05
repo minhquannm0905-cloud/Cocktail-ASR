@@ -86,6 +86,12 @@ def cmd_import_real(a):
         print(f"Test set ready: {a.out}  (cocktail run --data {a.out} --split test)")
 
 
+def cmd_demo(a):
+    from cocktail.app import main as demo_main
+
+    demo_main(a)
+
+
 def cmd_train_asr(a):
     from cocktail.train.asr_lora import train_asr_lora
 
@@ -290,6 +296,26 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--asr-device", default=None, help="device for ASR only (auto: cuda:1 when 2 GPUs)")
     s.add_argument("--hf-token", default=None, help="or set HF_TOKEN")
     s.set_defaults(func=cmd_run)
+
+    s = sub.add_parser("demo", help="Gradio web demo (upload / record -> transcript + timeline)")
+    s.add_argument("--segmentation", default=None, help="fine-tuned segmentation .ckpt (enables compare mode)")
+    s.add_argument("--asr-model", default=None, help="ASR model or merged LoRA dir (default vinai/PhoWhisper-large)")
+    s.add_argument("--asr", choices=["transformers", "faster-whisper"], default="transformers")
+    s.add_argument("--pipeline", default="pyannote/speaker-diarization-community-1")
+    s.add_argument("--sep-model", default=None, help="default speechbrain/sepformer-whamr16k")
+    s.add_argument("--language", default="vi")
+    s.add_argument("--batch-size", type=int, default=4, help="ASR batch size")
+    s.add_argument("--device", default=None, help="cuda / cuda:0 / cpu (auto)")
+    s.add_argument("--asr-device", default=None, help="device for ASR only (auto: cuda:1 when 2 GPUs)")
+    s.add_argument("--hf-token", default=None, help="or set HF_TOKEN")
+    s.add_argument("--share", action="store_true", help="public gradio.live link (needed on Kaggle)")
+    s.add_argument("--host", default="127.0.0.1")
+    s.add_argument("--port", type=int, default=7860)
+    s.add_argument("--no-browser", dest="inbrowser", action="store_false", help="do not open a browser tab")
+    s.add_argument("--work-dir", default=None, help="per-request outputs (default: system temp/cocktail_demo)")
+    s.add_argument("--fake", action="store_true", help="fake models (toy diarizer, identity separator, dummy ASR): UI test on CPU")
+    s.add_argument("--selftest", action="store_true", help="run a few requests without launching the UI, then exit")
+    s.set_defaults(func=cmd_demo)
 
     s = sub.add_parser("eval", help="DER / cpWER / SI-SDRi by overlap level")
     s.add_argument("--data", required=True, help="ViMix folder with references")

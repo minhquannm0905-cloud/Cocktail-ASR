@@ -101,9 +101,28 @@ on Linux with fake data. (Chat, done 2026-12-02)
 - `cocktail import-real --audio-dir <wav+srt folder> --out D:\cocktail-ASR\data\real_test`
 - **Pass when:** A and D evaluated on `real_test`; sim-vs-real gap reported.
 
-## CP7: Demo
-- Gradio app: upload audio, show speaker timeline and transcript, export .txt/.srt.
-  **Pass when:** runs on Kaggle or a laptop with a 2-minute real recording.
+## CP7: Demo 🟡 (built; laptop --fake part passed 2026-12-06, Kaggle part pending)
+Spec (`src/cocktail/app.py`, command `cocktail demo`, Gradio):
+- Input: upload (wav/mp3/m4a) or microphone recording.
+- Options: number of speakers (auto or 1-6); overlap separation on/off; diarizer = pretrained
+  vs fine-tuned segmentation (`--segmentation <ckpt>` given at launch); ASR model = base or a
+  merged LoRA dir (`--asr-model`, optional).
+- Output: speaker-coloured transcript `[mm:ss - mm:ss] Người 1: ...`; timeline plot (one row per
+  speaker, overlap regions shaded red); download .txt and .srt; optional audio players for the
+  separated streams of the first few overlap regions.
+- Compare mode: same audio through baseline and fine-tuned diarizer, two transcripts side by side.
+- Reuse `cocktail.pipeline.run.process_file` (do not duplicate pipeline logic); load models once
+  at startup and cache them; write outputs to a temp dir per request.
+- Launch: `cocktail demo --segmentation <ckpt> [--asr-model DIR] [--share]`; `--share` gives a
+  public gradio.live link (needed on Kaggle). Add `notebooks/cp7_demo.ipynb` that installs, finds
+  the checkpoint in /kaggle/input and launches with --share.
+- Must work offline in a smoke test with `--diarizer oracle`-like fakes: add a `--fake` flag using
+  IdentitySeparator + DummyASR + a trivial diarizer, so the UI can be tested on the laptop (CPU,
+  no Hugging Face download). Real models only run on Kaggle (no GPU / Smart App Control locally).
+- Add `gradio` and `matplotlib` to dependencies (check Windows wheels; both are pure Python or
+  have wheels).
+- **Pass when:** `--fake` UI works on the laptop; on Kaggle a 2-minute recording produces a
+  transcript + timeline through the public link; a 1-2 min screen recording saved as backup.
 
 ## CP8: Report
 - Data section (ViMix design + stats), model section (powerset segmentation, fine-tune
@@ -190,3 +209,8 @@ on Linux with fake data. (Chat, done 2026-12-02)
   Overlap-gated separation gives a small but consistent cpWER gain (C->D -0.76, P->O -0.77)
   although SI-SDRi vs reverberant references is negative. D by overlap bucket not in log
   (tail cut); F buckets: 0-5% cpWER 10.3, 5-15% 18.3, 15-30% 26.0.
+- 2026-12-06: CP7 built (CLI): `src/cocktail/app.py`, `cocktail demo`, `notebooks/cp7_demo.ipynb`.
+  gradio 6.33 + matplotlib 3.11 install and import fine under Smart App Control. Laptop test:
+  `demo --fake --selftest` OK (both diarizers x sep on/off) and a live server driven over HTTP with
+  gradio_client (transcribe + compare) OK; added to the Windows self-test. Remaining: Kaggle run with
+  a 2-minute real recording via the gradio.live link + screen recording.

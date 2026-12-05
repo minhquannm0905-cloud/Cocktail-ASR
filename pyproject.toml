@@ -23,6 +23,9 @@ dependencies = [
     "transformers",
     "faster-whisper",
     "speechbrain>=1.0",
+    # demo (cocktail demo): pure Python / win_amd64 wheels, import-tested under Smart App Control
+    "gradio>=5",
+    "matplotlib",
 ]
 
 [project.optional-dependencies]
