@@ -13,7 +13,7 @@
 #   P  oracle diarization, no separation                      (ASR upper bound without sep)
 #   O  oracle diarization, separation on overlaps             (upper bound for sep + ASR)
 # Env: LIMIT=100 (first N test files), RUNS="C D F P" (subset of rows; default A B N O, plus
-#      C D F when a checkpoint is given), OUT=<output dir>, ASR_BATCH=4.
+#      C D F when a checkpoint is given), OUT=<output dir>, ASR_BATCH=4, ASR_MODEL=<hf dir>.
 set -euo pipefail
 
 DATA=${1:?usage: kaggle_ablation.sh <vimix dir> [fine-tuned seg .ckpt]}
@@ -21,6 +21,7 @@ SEG=${2:-}
 OUT=${OUT:-/kaggle/working/runs/ablation}
 LIMIT=${LIMIT:-}
 ASR=${ASR:-transformers}
+ASR_MODEL=${ASR_MODEL:-}       # e.g. a merged LoRA model from `cocktail train-asr`
 ASR_BATCH=${ASR_BATCH:-4}   # set 2 on a single 16 GB GPU to avoid out-of-memory
 if [[ -z "${RUNS:-}" ]]; then
   RUNS="A B N O"
@@ -34,6 +35,7 @@ fi
 
 common=(--data "$DATA" --split test --asr "$ASR" --batch-size "$ASR_BATCH" --save-sep)
 [[ -n "$LIMIT" ]] && common+=(--limit "$LIMIT")
+[[ -n "$ASR_MODEL" ]] && common+=(--asr-model "$ASR_MODEL")
 
 wanted() { [[ " $RUNS " == *" $1 "* ]]; }
 need_seg() { if [[ -z "$SEG" ]]; then echo ">> row $1 needs a fine-tuned checkpoint, skipping"; return 1; fi; }

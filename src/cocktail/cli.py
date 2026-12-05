@@ -86,6 +86,13 @@ def cmd_import_real(a):
         print(f"Test set ready: {a.out}  (cocktail run --data {a.out} --split test)")
 
 
+def cmd_train_asr(a):
+    from cocktail.train.asr_lora import train_asr_lora
+
+    train_asr_lora(a.data, a.out, a.base, a.max_train, a.max_dev, a.epochs, a.batch_size, a.grad_accum,
+                   a.lr, a.lora_r, a.num_workers, a.device, a.language or None)
+
+
 def cmd_train_seg(a):
     from cocktail.train.segmentation import train_segmentation
 
@@ -219,6 +226,22 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--out", required=True)
     s.add_argument("--prefix", default="real")
     s.set_defaults(func=cmd_import_real)
+
+    s = sub.add_parser("train-asr", help="LoRA fine-tune PhoWhisper on speaker turns cut from ViMix mixtures")
+    s.add_argument("--data", required=True, help="ViMix folder (uses train + dev splits)")
+    s.add_argument("--out", default="runs/asr_lora")
+    s.add_argument("--base", default="vinai/PhoWhisper-large")
+    s.add_argument("--max-train", type=int, default=8000, help="number of training turns (sampled)")
+    s.add_argument("--max-dev", type=int, default=300)
+    s.add_argument("--epochs", type=int, default=1)
+    s.add_argument("--batch-size", type=int, default=4)
+    s.add_argument("--grad-accum", type=int, default=4)
+    s.add_argument("--lr", type=float, default=5e-4)
+    s.add_argument("--lora-r", type=int, default=32)
+    s.add_argument("--num-workers", type=int, default=2)
+    s.add_argument("--device", default=None)
+    s.add_argument("--language", default="vi")
+    s.set_defaults(func=cmd_train_asr)
 
     s = sub.add_parser("train-seg", help="fine-tune pyannote segmentation (VAD/OSD)")
     s.add_argument("--database", required=True, help="path to database.yml")

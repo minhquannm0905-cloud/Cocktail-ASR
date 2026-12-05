@@ -84,7 +84,7 @@ on Linux with fake data. (Chat, done 2026-12-02)
 - **Pass when:** rows A, B, O on the full test split; `ablation.md` saved. This is the
   table to show when asking the lab for GPU time.
 
-## CP5: Fine-tuned segmentation
+## CP5: Fine-tuned segmentation ✅ (2026-12-05)
 - **Pass when:** `train-seg` from `pyannote/segmentation-3.0` converges (dev DER
   stops improving, early stopping), and rows C, D, E are added.
   **Success criterion for the contribution:** D beats A on cpWER, and C beats A on
@@ -171,3 +171,22 @@ on Linux with fake data. (Chat, done 2026-12-02)
   of train_00696 because UEM durations came from rounded metadata (73.35 s vs 73.345 s).
   Fix: train-seg copies the protocol into <out>/protocol with UEMs cut to the real wav
   length (no dataset re-upload needed); export-pyannote now writes real lengths too.
+- 2026-12-05: CP5 passed (Kaggle notebook_CP5 Version 2, commit 2496956, 14,998 s on T4 x2).
+  Fine-tune of pyannote/segmentation-3.0 on vimix-v1: 20 epochs, best epoch 18; dev local DER
+  17.76% (epoch 0) -> 13.74%, confusion 6.11% -> 4.0%. Checkpoint: Output of notebook_CP5,
+  runs/seg/checkpoints/best-epoch=18.ckpt (save it as a Kaggle Dataset for the demo).
+  Full ablation, vimix-v1 test, 100 files (1.8 h):
+  | run | DER | DER@ov | cpWER | ORC-WER | SI-SDRi |
+  | A pretrained, no sep | 17.58 | 20.06 | 34.86 | 16.21 | - |
+  | B pretrained, overlap sep | 17.58 | 20.06 | 34.69 | 16.26 | -2.95 |
+  | N pretrained + true #spk, overlap sep | 14.86 | 19.54 | 28.90 | 17.09 | -2.51 |
+  | C fine-tuned, no sep | 9.11 | 14.55 | 21.51 | 15.98 | - |
+  | D fine-tuned, overlap sep (proposed) | 9.11 | 14.55 | 20.75 | 15.20 | -1.03 |
+  | F fine-tuned + true #spk, overlap sep | 8.03 | 13.95 | 18.90 | 14.96 | -1.30 |
+  | P oracle diar, no sep | 0.00 | 0.00 | 14.57 | 14.53 | - |
+  | O oracle diar, overlap sep | 0.00 | 0.00 | 13.80 | 13.76 | -1.79 |
+  Success criteria met: D beats A on cpWER (34.86 -> 20.75, -14.1 pts, -40% rel.);
+  C beats A on DER@overlap (20.06 -> 14.55). Fine-tuning roughly halves DER (17.6 -> 9.1).
+  Overlap-gated separation gives a small but consistent cpWER gain (C->D -0.76, P->O -0.77)
+  although SI-SDRi vs reverberant references is negative. D by overlap bucket not in log
+  (tail cut); F buckets: 0-5% cpWER 10.3, 5-15% 18.3, 15-30% 26.0.
