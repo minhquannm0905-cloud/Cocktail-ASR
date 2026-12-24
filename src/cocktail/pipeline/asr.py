@@ -39,6 +39,17 @@ class TransformersASR:
         outs = self.pipe(inputs, batch_size=self.batch_size, generate_kwargs=self.generate_kwargs)
         return [o["text"].strip() for o in outs]
 
+    def redecode(self, chunks: list[np.ndarray]) -> list[str]:
+        """Second pass for chunks flagged by the repetition guard: one at a time, with an
+        n-gram block, a repetition penalty and a token budget tied to the audio length."""
+        texts = []
+        for c in chunks:
+            kw = dict(self.generate_kwargs, no_repeat_ngram_size=3, repetition_penalty=1.3,
+                      max_new_tokens=int(10 * len(c) / SR) + 12)
+            o = self.pipe({"raw": c.astype(np.float32), "sampling_rate": SR}, generate_kwargs=kw)
+            texts.append(o["text"].strip())
+        return texts
+
 
 class FasterWhisperASR:
     def __init__(self, model: str = "large-v3", device: str | None = None, language: str = "vi", beam_size: int = 5):
@@ -59,6 +70,16 @@ class FasterWhisperASR:
             segs, _ = self.model.transcribe(
                 c.astype(np.float32), language=self.language, beam_size=self.beam_size, vad_filter=False,
                 condition_on_previous_text=False,
+            )
+            texts.append(" ".join(s.text.strip() for s in segs).strip())
+        return texts
+
+    def redecode(self, chunks: list[np.ndarray]) -> list[str]:
+        texts = []
+        for c in chunks:
+            segs, _ = self.model.transcribe(
+                c.astype(np.float32), language=self.language, beam_size=self.beam_size, vad_filter=False,
+                condition_on_previous_text=False, repetition_penalty=1.3, no_repeat_ngram_size=3,
             )
             texts.append(" ".join(s.text.strip() for s in segs).strip())
         return texts

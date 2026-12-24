@@ -64,7 +64,10 @@ def _active(ann, region: Segment, k: int = 2) -> list[str]:
 
 
 def process_file(audio_path, uri, diarizer, separator, asr, mode="overlap", out=Path("runs/run"),
-                 context=1.0, fade=0.02, num_speakers=None, save_sep=False, min_turn=0.3) -> dict:
+                 context=1.0, fade=0.02, num_speakers=None, save_sep=False, min_turn=0.3,
+                 nonspeech=None) -> dict:
+    """`asr` may be a GuardedASR (repetition guard); `nonspeech` an optional
+    NonSpeechFilter that removes laughter / music turns before ASR."""
     t0 = time.time()
     audio = load_audio(audio_path)
     ann = diarizer(str(audio_path), uri, num_speakers=num_speakers)
@@ -109,7 +112,23 @@ def process_file(audio_path, uri, diarizer, separator, asr, mode="overlap", out=
         chunks.append(x)
 
     t2 = time.time()
-    texts = asr(chunks)
+    dropped_nonspeech = []
+    if nonspeech is not None and chunks:
+        decisions = nonspeech.decide(chunks)
+        keep = [i for i, d in enumerate(decisions) if d.keep]
+        dropped_nonspeech = [
+            {"speaker": turns[i][0], "start": round(turns[i][1], 2), "end": round(turns[i][2], 2),
+             "speech": round(d.speech, 3), "non_speech": round(d.non_speech, 3), "top": d.top}
+            for i, d in enumerate(decisions) if not d.keep
+        ]
+    else:
+        keep = list(range(len(chunks)))
+    g0 = dict(getattr(asr, "stats", {}) or {})
+    kept_texts = asr([chunks[i] for i in keep]) if keep else []
+    texts = [""] * len(chunks)
+    for i, t in zip(keep, kept_texts):
+        texts[i] = t
+    guard_delta = {k: v - g0.get(k, 0) for k, v in (getattr(asr, "stats", {}) or {}).items()}
     t_asr = time.time() - t2
 
     seglst = [
@@ -128,6 +147,10 @@ def process_file(audio_path, uri, diarizer, separator, asr, mode="overlap", out=
             fh.write(f"{i}\n{_fmt(s['start_time'], True)} --> {_fmt(s['end_time'], True)}\n[{s['speaker']}] {s['words']}\n\n")
     if save_sep and sep_log:
         (out / "sep" / uri / "sep.json").write_text(json.dumps(sep_log, indent=1), encoding="utf-8")
+    if dropped_nonspeech:
+        (out / "nonspeech").mkdir(parents=True, exist_ok=True)
+        (out / "nonspeech" / f"{uri}.json").write_text(json.dumps(dropped_nonspeech, ensure_ascii=False, indent=1),
+                                                     encoding="utf-8")
 
     try:
         import torch
@@ -147,6 +170,8 @@ def process_file(audio_path, uri, diarizer, separator, asr, mode="overlap", out=
         "separated_regions": len({(e["start"], e["end"]) for e in sep_log}) if save_sep else None,
         "time": {"diarization": round(t_diar, 2), "separation": round(t_sep, 2), "asr": round(t_asr, 2), "total": round(total, 2)},
         "rtf": round(total / dur, 3) if dur else None,
+        "guard": guard_delta or None,
+        "nonspeech_dropped": len(dropped_nonspeech) if nonspeech is not None else None,
     }
 
 

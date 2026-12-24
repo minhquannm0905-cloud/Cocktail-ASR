@@ -26,10 +26,17 @@ dependencies = [
     # demo (cocktail demo): pure Python / win_amd64 wheels, import-tested under Smart App Control
     "gradio>=5",
     "matplotlib",
+    # REST API (cocktail serve)
+    "fastapi",
+    "uvicorn",
+    "python-multipart",
 ]
 
 [project.optional-dependencies]
 track = ["wandb", "rich"]
+# local LLM for meeting summaries (cocktail summarize / serve --llm), 4-bit on a 16 GB GPU
+llm = ["accelerate", "bitsandbytes"]
+dev = ["pytest", "httpx"]
 
 [project.scripts]
 cocktail = "cocktail.cli:main"

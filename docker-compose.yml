@@ -1,0 +1,19 @@
+# docker compose up -d     then: curl -H "X-API-Key: $COCKTAIL_API_KEY" -F file=@hop.m4a http://localhost:8000/v1/jobs
+services:
+  cocktail:
+    build: .
+    image: cocktail-asr:latest
+    ports: ["127.0.0.1:8000:8000"]          # internal service: bind to localhost / put behind the company proxy
+    environment:
+      HF_TOKEN: ${HF_TOKEN}                  # pyannote models are gated (accept their terms once)
+      COCKTAIL_API_KEY: ${COCKTAIL_API_KEY}  # required header X-API-Key
+    volumes:
+      - ./models:/models                     # seg.ckpt + Hugging Face cache (downloaded once)
+      - cocktail-data:/data                  # uploads/results, purged after --retention-hours
+    deploy:
+      resources:
+        reservations:
+          devices: [{driver: nvidia, count: all, capabilities: [gpu]}]
+    restart: unless-stopped
+volumes:
+  cocktail-data:

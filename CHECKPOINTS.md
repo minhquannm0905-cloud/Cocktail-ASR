@@ -214,3 +214,18 @@ Spec (`src/cocktail/app.py`, command `cocktail demo`, Gradio):
   `demo --fake --selftest` OK (both diarizers x sep on/off) and a live server driven over HTTP with
   gradio_client (transcribe + compare) OK; added to the Windows self-test. Remaining: Kaggle run with
   a 2-minute real recording via the gradio.live link + screen recording.
+- 2026-12-06: CP5b done (Kaggle notebook_CP5b Version 3, 13,060 s on T4 x2). LoRA r=32 on
+  q/k/v/out of PhoWhisper-large (31.5 M trainable, 2%), 8,000 turns cut from ViMix train
+  mixtures (8.1 h), 1 epoch, 500 steps. Dev turn WER 15.30% -> 12.82% (-16% rel.).
+  | run (100 test files) | ASR | DER | cpWER | ORC-WER |
+  | D fine-tuned seg + overlap sep | base | 9.11 | 20.75 | 15.20 |
+  | D fine-tuned seg + overlap sep | LoRA | 9.11 | 23.92 | 18.94 |
+  | P oracle diar, no sep | base | 0.00 | 14.57 | 14.53 |
+  | P oracle diar, no sep | LoRA | 0.00 | 13.97 | 13.96 |
+  Reading: LoRA helps when the input looks like training (one utterance per turn: dev,
+  P -0.6) but hurts inside the full pipeline (D +3.2). Likely train/test mismatch: pyannote
+  turns can merge several utterances (up to 28 s) and contain separated-stream patches,
+  while training turns are single utterances; a fine-tuned model may stop after the first
+  sentence (deletions). Decision: final system keeps base PhoWhisper (D = 20.75); report
+  LoRA as an ablation. Possible follow-up: cut turns at pauses to <= 10 s, or train on
+  pyannote-style merged turns.

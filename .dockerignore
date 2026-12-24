@@ -1,0 +1,10 @@
+.git
+.venv
+runs
+_selftest
+data
+notebooks
+**/__pycache__
+*.egg-info
+*.ipynb
+setup.log

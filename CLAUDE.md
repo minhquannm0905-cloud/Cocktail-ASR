@@ -81,3 +81,6 @@ tests/oracle_separation_check.py       checks stream assignment with true source
 - Not verified yet with real weights (no HF access where it was written): pyannote
   Community-1, segmentation-3.0 download, SepFormer, PhoWhisper. Expect small fixes on
   first real run; see CHECKPOINTS.md CP3.
+
+## Notebook check (bắt buộc)
+Trước khi báo một notebook là xong hoặc đưa người dùng upload lên Kaggle: chạy `python scripts/check_notebooks.py` và chỉ giao khi in ra OK.

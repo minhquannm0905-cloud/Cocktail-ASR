@@ -92,6 +92,33 @@ def cmd_demo(a):
     demo_main(a)
 
 
+def cmd_serve(a):
+    from cocktail.api import main as serve_main
+
+    serve_main(a)
+
+
+def cmd_summarize(a):
+    from pathlib import Path
+
+    from cocktail.summarize import DummyLLM, LocalLLM, summarize, to_markdown
+
+    llm = DummyLLM() if a.llm == "dummy" else LocalLLM(a.llm, device=a.device, load_4bit=not a.no_4bit)
+    for f in a.seglst:  # several transcripts share one loaded model
+        seglst = json.loads(Path(f).read_text(encoding="utf-8"))
+        if a.redact:
+            from cocktail.privacy import redact_segments
+
+            seglst, masked = redact_segments(seglst)
+            print(f"{f}: masked {masked}")
+        s = summarize(seglst, llm)
+        out = Path(a.out_dir) / (Path(f).stem + ".summary.json") if a.out_dir else Path(f).with_suffix(".summary.json")
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(s, ensure_ascii=False, indent=1), encoding="utf-8")
+        out.with_suffix(".md").write_text(to_markdown(s), encoding="utf-8")
+        print(f"===== {f}\n{to_markdown(s)}-> {out} (+ .md)\n")
+
+
 def cmd_train_asr(a):
     from cocktail.train.asr_lora import train_asr_lora
 
@@ -163,10 +190,23 @@ def cmd_run(a):
         except ImportError:
             pass
     asr = build_asr(a.asr, a.asr_model, asr_device or a.device, a.batch_size, a.language)
+    nonspeech = None
+    if a.guard in ("text", "full"):
+        from cocktail.pipeline.guard import GuardedASR
+
+        asr = GuardedASR(asr)
+    if a.guard == "full":
+        from cocktail.pipeline.guard import NonSpeechFilter
+
+        nonspeech = NonSpeechFilter(device=asr_device or a.device)
     settings = {k: v for k, v in vars(a).items() if k not in {"func", "hf_token", "audio"}}
     summary = run(inputs, a.out, diarizer, separator, asr, a.separation, settings, context=a.context,
-                  save_sep=a.save_sep, min_turn=a.min_turn)
+                  save_sep=a.save_sep, min_turn=a.min_turn, nonspeech=nonspeech)
     print(json.dumps({k: summary[k] for k in ("files", "audio_hours", "rtf")}, indent=2))
+    if a.guard != "none":
+        g = {"asr_guard": getattr(asr, "stats", None), "nonspeech": getattr(nonspeech, "stats", None)}
+        (Path(a.out) / "guard.json").write_text(json.dumps(g, indent=1), encoding="utf-8")
+        print(json.dumps(g))
     print(f"Outputs in {a.out}/ (txt/, srt/, rttm/, seglst/)")
 
 
@@ -292,6 +332,8 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--language", default="vi")
     s.add_argument("--batch-size", type=int, default=4, help="ASR batch size")
     s.add_argument("--min-turn", type=float, default=0.3, help="turns shorter than this (s) are not transcribed")
+    s.add_argument("--guard", choices=["none", "text", "full"], default="none",
+                   help="text: repetition guard on ASR output; full: + drop laughter/music turns (AudioSet tagger)")
     s.add_argument("--device", default=None, help="cuda / cuda:0 / cpu (auto)")
     s.add_argument("--asr-device", default=None, help="device for ASR only (auto: cuda:1 when 2 GPUs)")
     s.add_argument("--hf-token", default=None, help="or set HF_TOKEN")
@@ -316,6 +358,37 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--fake", action="store_true", help="fake models (toy diarizer, identity separator, dummy ASR): UI test on CPU")
     s.add_argument("--selftest", action="store_true", help="run a few requests without launching the UI, then exit")
     s.set_defaults(func=cmd_demo)
+
+    s = sub.add_parser("serve", help="REST API (FastAPI): job queue, local processing, PII masking, summaries")
+    s.add_argument("--segmentation", default=None, help="fine-tuned segmentation .ckpt (used by default when given)")
+    s.add_argument("--asr-model", default=None)
+    s.add_argument("--asr", choices=["transformers", "faster-whisper"], default="transformers")
+    s.add_argument("--pipeline", default="pyannote/speaker-diarization-community-1")
+    s.add_argument("--sep-model", default=None)
+    s.add_argument("--language", default="vi")
+    s.add_argument("--batch-size", type=int, default=4)
+    s.add_argument("--device", default=None)
+    s.add_argument("--asr-device", default=None)
+    s.add_argument("--hf-token", default=None, help="or set HF_TOKEN")
+    s.add_argument("--guard", choices=["none", "text", "full"], default="full")
+    s.add_argument("--llm", default=None, help="local LLM for summaries, e.g. Qwen/Qwen2.5-7B-Instruct (or 'dummy')")
+    s.add_argument("--llm-device", default=None)
+    s.add_argument("--host", default="0.0.0.0")
+    s.add_argument("--port", type=int, default=8000)
+    s.add_argument("--work-dir", default=None)
+    s.add_argument("--retention-hours", type=float, default=24.0, help="results are purged after this")
+    s.add_argument("--max-mb", type=float, default=200.0, help="upload size limit")
+    s.add_argument("--fake", action="store_true", help="fake models on CPU (API tests)")
+    s.set_defaults(func=cmd_serve)
+
+    s = sub.add_parser("summarize", help="meeting summary + action items from a seglst transcript (local LLM)")
+    s.add_argument("--seglst", required=True, nargs="+", help="runs/<x>/seglst/<uri>.json (one or more)")
+    s.add_argument("--llm", default="Qwen/Qwen2.5-7B-Instruct", help="HF model id or 'dummy'")
+    s.add_argument("--device", default=None)
+    s.add_argument("--no-4bit", action="store_true")
+    s.add_argument("--redact", action="store_true", help="mask personal data before the LLM sees the text")
+    s.add_argument("--out-dir", default=None, help="default: next to each seglst file")
+    s.set_defaults(func=cmd_summarize)
 
     s = sub.add_parser("eval", help="DER / cpWER / SI-SDRi by overlap level")
     s.add_argument("--data", required=True, help="ViMix folder with references")
