@@ -1,0 +1,71 @@
+# Build the service image and smoke-test it on a CPU runner with fake models
+# (no GPU or model download needed): API, auth, data deletion, non-root user, web UI.
+name: docker
+
+on:
+  push:
+    paths: [Dockerfile, .dockerignore, pyproject.toml, "src/**", "scripts/docker_smoke.py", ".github/workflows/docker.yml"]
+  workflow_dispatch:
+
+jobs:
+  build-and-smoke-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Free disk space (the CUDA base image is ~9 GB unpacked)
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          docker image prune -af > /dev/null
+          df -h /
+
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+
+      - name: Build image
+        run: |
+          set -o pipefail
+          docker build -t cocktail-asr:ci . 2>&1 | tee build.log
+          docker image ls cocktail-asr:ci --format '{{.Repository}}:{{.Tag}} {{.Size}}' | tee image.txt
+
+      - name: Check the Python stack inside the image
+        run: |
+          docker run --rm cocktail-asr:ci python -c "import torch, torchaudio, transformers, pyannote.audio, fastapi; import cocktail.api, cocktail.pipeline.guard, cocktail.summarize, cocktail.privacy; print('torch', torch.__version__, '| CUDA build', torch.version.cuda, '| pyannote', pyannote.audio.__version__)" | tee -a image.txt
+
+      - name: Start the service (fake models, CPU)
+        run: |
+          mkdir -p ci && docker run -d --name svc -p 8000:8000 -e COCKTAIL_API_KEY=ci-key cocktail-asr:ci \
+            cocktail serve --fake --llm dummy --host 0.0.0.0 --port 8000 --work-dir /data
+          for i in $(seq 90); do curl -sf localhost:8000/healthz && break; sleep 2; done
+          curl -sf localhost:8000/healthz
+
+      - name: Smoke test (API)
+        run: python scripts/docker_smoke.py --url http://localhost:8000 --key ci-key --container svc
+
+      - name: Smoke test (web UI) + screenshots
+        run: |
+          pip install -q playwright
+          python -m playwright install --with-deps chromium > /dev/null
+          python scripts/docker_smoke.py --url http://localhost:8000 --key ci-key --screenshot webui
+
+      - name: Report
+        if: always()
+        run: |
+          docker logs svc > service.log 2>&1 || true
+          {
+            echo "## Docker image"; echo '```'; cat image.txt 2>/dev/null; echo '```'
+            echo "## Smoke test"; echo '```json'; cat smoke.json smoke_ui.json 2>/dev/null; echo '```'
+            echo "## Service log (tail)"; echo '```'; tail -n 25 service.log; echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: docker-ci
+          path: |
+            build.log
+            image.txt
+            smoke.json
+            smoke_ui.json
+            service.log
+            webui_*.png

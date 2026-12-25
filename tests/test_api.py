@@ -79,3 +79,12 @@ def test_retention_purge(tmp_path):
             break
         time.sleep(0.05)
     assert c.get(f"/v1/jobs/{jid}").status_code == 404 and not (tmp_path / jid).exists()
+
+
+def test_web_ui_served_without_key(tmp_path):
+    # the page itself is public (no data in it); every API call it makes still needs the key
+    c, _ = _client(tmp_path, key="s3cret")
+    r = c.get("/")
+    assert r.status_code == 200 and "text/html" in r.headers["content-type"]
+    assert "/v1/jobs" in r.text and "X-API-Key" in r.text
+    assert c.get("/v1/jobs/x").status_code == 401

@@ -190,6 +190,26 @@ chồng đầu tiên. Tab **So sánh** chạy cùng một file qua cả hai mô 
 Mô hình được nạp một lần lúc khởi động; mỗi yêu cầu ghi kết quả vào một thư mục tạm riêng.
 Trên Kaggle dùng `notebooks/cp7_demo.ipynb`.
 
+### Bước 8: dịch vụ nội bộ (REST API + giao diện web + Docker)
+
+```bash
+# chạy trực tiếp (GPU): giao diện web ở http://localhost:8000/ , tài liệu API ở /docs
+export COCKTAIL_API_KEY=doi-khoa-nay
+cocktail serve --segmentation best.ckpt --guard full --llm Qwen/Qwen2.5-7B-Instruct
+
+# thử trên laptop, không GPU, không tải mô hình
+cocktail serve --fake --llm dummy
+
+# Docker (máy chủ có GPU NVIDIA): đặt checkpoint vào ./models/seg.ckpt, rồi
+HF_TOKEN=... COCKTAIL_API_KEY=... docker compose up -d
+# thử image không cần GPU/mô hình:
+docker run -p 8000:8000 -e COCKTAIL_API_KEY=demo cocktail-asr cocktail serve --fake --llm dummy --host 0.0.0.0
+```
+
+Gọi API: `curl -H "X-API-Key: $COCKTAIL_API_KEY" -F file=@hop.m4a -F summarize=true http://localhost:8000/v1/jobs`.
+Âm thanh bị xoá ngay sau khi xử lý, kết quả tự xoá sau `--retention-hours` (mặc định 24 giờ).
+GitHub Actions (`.github/workflows/docker.yml`) build image và chạy `scripts/docker_smoke.py` mỗi lần đổi mã.
+
 ## 3. Chạy trên Kaggle
 
 1. Ở máy cá nhân (hoặc Kaggle CPU): chạy Bước 1–3, nén `data/vimix_v1`, tải lên thành Dataset `vimix-v1`.

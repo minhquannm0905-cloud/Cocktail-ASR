@@ -32,3 +32,11 @@ def test_map_reduce_on_long_meeting():
     assert len(chunk_lines(format_transcript(long), 6000)) > 1
     s = summarize(long, DummyLLM())
     assert s["meta"]["chunks"] > 1 and s["tom_tat"] == "Tóm tắt gộp."
+
+
+def test_markdown_hides_string_null():
+    from cocktail.summarize import to_markdown
+    s = {"tom_tat": "x", "y_chinh": [], "viec_can_lam": [
+        {"noi_dung": "làm A", "nguoi_phu_trach": "null", "thoi_han": "null", "thoi_diem": "00:05", "co_can_cu": True}]}
+    md = to_markdown(s)
+    assert "null" not in md and "chưa rõ" in md

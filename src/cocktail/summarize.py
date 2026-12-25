@@ -191,6 +191,14 @@ def summarize(seglst: list[dict], llm, max_chars: int = 6000) -> dict:
     }
 
 
+def _present(v):
+    """LLMs often write the string "null"/"None" instead of JSON null."""
+    if v is None:
+        return ""
+    v = str(v).strip()
+    return "" if v.lower() in ("", "null", "none", "n/a", "không rõ", "chưa rõ") else v
+
+
 def to_markdown(s: dict) -> str:
     out = ["## Tóm tắt", s.get("tom_tat", "") or "_(trống)_", "", "## Ý chính"]
     for i in s.get("y_chinh", []):
@@ -199,8 +207,8 @@ def to_markdown(s: dict) -> str:
     out += ["", "## Việc cần làm"]
     for i in s.get("viec_can_lam", []) or []:
         flag = "" if i["co_can_cu"] else " ⚠ không tìm thấy căn cứ"
-        who = i.get("nguoi_phu_trach") or "chưa rõ"
-        due = f", hạn: {i['thoi_han']}" if i.get("thoi_han") else ""
+        who = _present(i.get("nguoi_phu_trach")) or "chưa rõ"
+        due = f", hạn: {_present(i.get('thoi_han'))}" if _present(i.get("thoi_han")) else ""
         out.append(f"- [ ] {i['noi_dung']} ({who}{due}) [{i.get('thoi_diem', '?')}]{flag}")
     if not s.get("viec_can_lam"):
         out.append("_(không có)_")

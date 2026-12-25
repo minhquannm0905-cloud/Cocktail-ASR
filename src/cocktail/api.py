@@ -34,7 +34,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
-from fastapi.responses import JSONResponse, PlainTextResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, Response
 
 log = logging.getLogger("cocktail.api")
 
@@ -193,6 +193,13 @@ def create_app(jobs: JobQueue, api_key: str | None = None, max_mb: float = 200.0
         if job is None:
             raise HTTPException(404, "job not found (unknown, deleted or expired)")
         return job
+
+    @app.get("/", response_class=HTMLResponse, include_in_schema=False)
+    def index():
+        # web UI: a static page that calls the API below with the user's X-API-Key
+        from cocktail.webui import PAGE
+
+        return HTMLResponse(PAGE)
 
     @app.get("/healthz")
     def healthz():
